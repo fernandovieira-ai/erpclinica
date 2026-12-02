@@ -1,6 +1,6 @@
 'use client'
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   ChevronDown, ChevronUp, Pencil, Save, X, FileText, Stethoscope, Users, User,
@@ -8,7 +8,7 @@ import {
   FileSignature, ExternalLink, Printer, Loader2, Paperclip, Trash2, ClipboardCheck, FileWarning,
   Maximize2,
 } from 'lucide-react'
-import type { AgendamentoListItem, Prontuario, ProntuarioAnexo, ReceitaMedica, ReceitaSistemaRegistro, AtestadoMedicoRegistro, ReceituarioEspecialRegistro, SolicitacaoExameRegistro } from '@/types/clinica.types'
+import type { AgendamentoListItem, Prontuario, ProntuarioAnexo, ReceitaMedica, ReceitaSistemaRegistro, AtestadoMedicoRegistro, ReceituarioEspecialRegistro, SolicitacaoExameRegistro, ProntuarioLegadoRegistro } from '@/types/clinica.types'
 import VoaPluginView, { preconectarVoa, type Status as VoaStatus, type VoaPluginHandle } from './VoaPluginView'
 import MemedPrescricao from './MemedPrescricao'
 import ReceitaSistema from './ReceitaSistema'
@@ -352,6 +352,8 @@ export interface HistoricoClinicoHandle {
 const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function HistoricoClinico({ pacienteId, agendamentoAtual = null, autoEditarAtual = false }, ref) {
   const [consultas,   setConsultas]   = useState<AgendamentoListItem[]>([])
   const [prontuarios, setProntuarios] = useState<Record<number, Prontuario>>({})
+  const [legados,     setLegados]     = useState<ProntuarioLegadoRegistro[]>([])
+  const [legadoAbertoId, setLegadoAbertoId] = useState<number | null>(null)
   const [receitas,    setReceitas]    = useState<Record<number, ReceitaMedica[]>>({})
   const [receitasSistema, setReceitasSistema] = useState<Record<number, ReceitaSistemaRegistro[]>>({})
   const [reimprimindoId, setReimprimindoId] = useState<number | null>(null)
@@ -416,12 +418,13 @@ const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function Hist
       // atestados, receituários e anexos só aparecem quando um card é expandido —
       // não precisam travar o "Carregando histórico..." (eram 7 fetches num Promise.all
       // só, e o mais lento segurava a tela inteira).
-      const [dataAg, dataPr] = await Promise.all([
+      const [dataAg, dataPr, dataLeg] = await Promise.all([
         // Sem filtro de status: a aba precisa mostrar TODO o histórico do paciente (agendado,
         // confirmado, aguardando, faltou, cancelado — não só atendido), senão consultas que
         // ainda vão acontecer ou que foram canceladas somem da timeline sem explicação.
         buscar(`/api/clinica/agendamentos?${new URLSearchParams({ paciente_id: String(pacienteId), order: 'desc', limit: '500', incluir_avulso: 'true' })}`),
         buscar(`/api/clinica/prontuarios?${new URLSearchParams({ paciente_id: String(pacienteId) })}`),
+        buscar(`/api/clinica/prontuario-legado?${new URLSearchParams({ paciente_id: String(pacienteId) })}`),
       ])
       const lista: AgendamentoListItem[] = [...(dataAg.dados ?? [])]
       if (agendamentoAtual && !lista.some(a => a.id === agendamentoAtual.id)) lista.push(agendamentoAtual)
@@ -430,6 +433,7 @@ const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function Hist
       for (const p of (dataPr.dados ?? []) as Prontuario[]) mapa[p.agendamento_id] = p
       setConsultas(lista)
       setProntuarios(mapa)
+      setLegados((dataLeg.dados ?? []) as ProntuarioLegadoRegistro[])
     } finally {
       setLoading(false)
     }
@@ -477,6 +481,20 @@ const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function Hist
   }, [pacienteId, agendamentoAtual, buscar])
 
   useEffect(() => { carregar() }, [carregar])
+
+  // Timeline unificada: agendamentos reais + histórico importado de sistema legado
+  // (sem agendamento_id — ver tab_prontuario_legado), ordenados juntos por data.
+  type ItemTimeline =
+    | { tipo: 'agendamento'; data: Date; ag: AgendamentoListItem }
+    | { tipo: 'legado'; data: Date; legado: ProntuarioLegadoRegistro }
+  const itensTimeline = useMemo<ItemTimeline[]>(() => {
+    const itens: ItemTimeline[] = [
+      ...consultas.map((ag): ItemTimeline => ({ tipo: 'agendamento', data: new Date(ag.data_hora_inicio), ag })),
+      ...legados.map((legado): ItemTimeline => ({ tipo: 'legado', data: new Date(legado.data_consulta), legado })),
+    ]
+    itens.sort((a, b) => +b.data - +a.data)
+    return itens
+  }, [consultas, legados])
 
   // Aquece a conexão com a Voa assim que a tela de histórico/atendimento abre, não só
   // quando clica em "Gravar com Voa" - ganha o tempo do handshake DNS/TLS de graça.
@@ -768,10 +786,10 @@ const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function Hist
     return <div style={{ fontSize: 12, color: 'var(--texto-terciario)', padding: 12 }}>Carregando histórico...</div>
   }
 
-  if (consultas.length === 0) {
+  if (itensTimeline.length === 0) {
     return (
       <div style={{ padding: '24px 4px', textAlign: 'center', fontSize: 12, color: 'var(--texto-secundario)' }}>
-        Nenhum agendamento encontrado para este paciente.
+        Nenhum agendamento ou histórico encontrado para este paciente.
       </div>
     )
   }
@@ -785,14 +803,28 @@ const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function Hist
         onChange={handleArquivoSelecionado}
         accept=".pdf,.jpg,.jpeg,.png,.webp"
       />
-      {consultas.map((ag, idx) => {
+      {itensTimeline.map((item, idx) => {
+        const ultimo = idx === itensTimeline.length - 1
+
+        if (item.tipo === 'legado') {
+          return (
+            <CardHistoricoLegado
+              key={`legado-${item.legado.id}`}
+              registro={item.legado}
+              ultimo={ultimo}
+              aberto={legadoAbertoId === item.legado.id}
+              onToggle={() => setLegadoAbertoId(legadoAbertoId === item.legado.id ? null : item.legado.id)}
+            />
+          )
+        }
+
+        const ag          = item.ag
         const prontuario = prontuarios[ag.id]
         const aberto      = abertoId === ag.id
         const editando    = editandoId === ag.id
         const dt          = new Date(ag.data_hora_inicio)
         const cor         = STATUS_COLOR[ag.status] ?? '#888780'
         const resumo       = prontuario?.diagnostico || prontuario?.queixas
-        const ultimo      = idx === consultas.length - 1
 
         // Acoes de documentos (receita, receita sistema, atestado, receituario, anexo)
         // + paineis e listas de emitidos. Renderado tanto na visualizacao do prontuario
@@ -1490,5 +1522,126 @@ const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function Hist
     </div>
   )
 })
+
+const LEGADO_COR = '#6B7280'
+
+const LEGADO_CAMPOS_LABEL: { chave: keyof ProntuarioLegadoRegistro; label: string }[] = [
+  { chave: 'queixas',                  label: 'Queixas' },
+  { chave: 'hda',                      label: 'HDA' },
+  { chave: 'resumo_hda',                label: 'Resumo HDA' },
+  { chave: 'resumo_historia_anterior',  label: 'Resumo história anterior' },
+  { chave: 'antecedentes_familiares',   label: 'Antecedentes familiares' },
+  { chave: 'antecedentes_pessoais',     label: 'Antecedentes pessoais' },
+  { chave: 'habitos',                   label: 'Hábitos' },
+  { chave: 'habitos_alimentares',       label: 'Hábitos alimentares' },
+  { chave: 'alergias',                  label: 'Alergias' },
+  { chave: 'exame_fisico',              label: 'Exame físico' },
+  { chave: 'altura',                    label: 'Altura' },
+  { chave: 'peso',                      label: 'Peso' },
+  { chave: 'imc',                       label: 'IMC' },
+  { chave: 'pressao',                   label: 'Pressão' },
+  { chave: 'pa',                        label: 'PA' },
+  { chave: 'fc',                        label: 'FC' },
+  { chave: 'exames',                    label: 'Exames' },
+  { chave: 'ecg',                       label: 'ECG' },
+  { chave: 'rx',                        label: 'RX' },
+  { chave: 'teste_esforco',             label: 'Teste esforço' },
+  { chave: 'laboratorio',               label: 'Laboratório' },
+  { chave: 'hdx_diagnostica',           label: 'Hipótese diagnóstica' },
+  { chave: 'diagnostico',               label: 'Diagnóstico' },
+  { chave: 'medicacao',                 label: 'Medicação' },
+  { chave: 'medicacoes_em_uso',         label: 'Medicações em uso' },
+  { chave: 'procedimento_cirurgico',    label: 'Procedimento cirúrgico' },
+  { chave: 'exames_solicitados',        label: 'Exames solicitados' },
+  { chave: 'outras_condutas',           label: 'Outras condutas' },
+  { chave: 'fatos_importantes',         label: 'Fatos importantes' },
+  { chave: 'risco',                     label: 'Risco' },
+  { chave: 'outros',                    label: 'Outros' },
+  { chave: 'observacoes',               label: 'Observações' },
+  { chave: 'nota_sem_rotulo',           label: 'Observação adicional' },
+  { chave: 'assinatura',                label: 'Assinatura' },
+]
+
+// Card somente-leitura pra um registro de tab_prontuario_legado (histórico importado de
+// sistema legado, ex.: DOCTORS) — sem agendamento, sem edição/impressão, só exibição.
+function CardHistoricoLegado({
+  registro, ultimo, aberto, onToggle,
+}: {
+  registro: ProntuarioLegadoRegistro
+  ultimo:   boolean
+  aberto:   boolean
+  onToggle: () => void
+}) {
+  const dt = new Date(`${registro.data_consulta}T00:00:00`)
+  const medico = registro.profissional_nome || registro.profissional_nome_origem || 'Médico não identificado'
+  const camposPreenchidos = LEGADO_CAMPOS_LABEL.filter(({ chave }) => {
+    const v = registro[chave]
+    return typeof v === 'string' && v.trim() !== ''
+  })
+  const resumo = registro.diagnostico || registro.queixas
+
+  return (
+    <div style={{ display: 'flex', gap: 12 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 14, flexShrink: 0 }}>
+        <div style={{
+          width: 10, height: 10, borderRadius: '50%', marginTop: 14,
+          backgroundColor: LEGADO_COR, border: '2px solid var(--bg-card)', boxShadow: `0 0 0 2px ${LEGADO_COR}`,
+          flexShrink: 0,
+        }} />
+        {!ultimo && <div style={{ width: 2, flex: 1, backgroundColor: 'var(--borda-suave)', marginTop: 2 }} />}
+      </div>
+
+      <div style={{ flex: 1, paddingBottom: 14, minWidth: 0 }}>
+        <div style={{
+          border: '1px solid var(--borda-media)', borderRadius: 6, overflow: 'hidden',
+          backgroundColor: 'var(--bg-card)',
+        }}>
+          <button
+            type="button"
+            onClick={onToggle}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10, width: '100%',
+              padding: '10px 12px', background: 'none', border: 'none', cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)' }}>
+                  {dt.toLocaleDateString('pt-BR')}
+                </span>
+                <span style={{
+                  fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 10,
+                  background: 'var(--bg-input)', color: 'var(--texto-secundario)', border: '1px solid var(--borda-suave)',
+                }}>
+                  {registro.tipo_consulta || 'consulta'} — importado do legado
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--texto-secundario)', marginTop: 2 }}>
+                {medico}{resumo ? ` — ${resumo.split('\n')[0]}` : ''}
+              </div>
+            </div>
+            {aberto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+
+          {aberto && (
+            <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {camposPreenchidos.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--texto-terciario)' }}>Sem conteúdo clínico registrado.</div>
+              ) : camposPreenchidos.map(({ chave, label }) => (
+                <div key={chave}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--texto-secundario)' }}>{label}</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--texto-principal)', whiteSpace: 'pre-wrap' }}>
+                    {registro[chave] as string}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default HistoricoClinico

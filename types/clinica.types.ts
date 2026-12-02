@@ -262,6 +262,53 @@ export interface SolicitacaoExameRegistro {
   created_at:        string
 }
 
+// Historico clinico importado de sistema legado (ex.: DOCTORS) - sem agendamento,
+// mostrado como card somente-leitura na mesma timeline das consultas.
+export interface ProntuarioLegadoRegistro {
+  id:                       number
+  paciente_id:              number
+  profissional_id:          number | null
+  profissional_nome_origem: string | null
+  profissional_nome:        string | null
+  data_consulta:            string
+  tipo_consulta:            string | null
+  queixas:                  string | null
+  hda:                      string | null
+  antecedentes_familiares:  string | null
+  antecedentes_pessoais:    string | null
+  habitos:                  string | null
+  alergias:                 string | null
+  exame_fisico:             string | null
+  altura:                   string | null
+  peso:                     string | null
+  pressao:                  string | null
+  fc:                       string | null
+  exames:                   string | null
+  ecg:                      string | null
+  rx:                       string | null
+  teste_esforco:            string | null
+  diagnostico:              string | null
+  medicacao:                string | null
+  outras_condutas:          string | null
+  resumo_historia_anterior: string | null
+  resumo_hda:               string | null
+  habitos_alimentares:      string | null
+  fatos_importantes:        string | null
+  medicacoes_em_uso:        string | null
+  hdx_diagnostica:          string | null
+  exames_solicitados:       string | null
+  assinatura:               string | null
+  procedimento_cirurgico:   string | null
+  pa:                       string | null
+  imc:                      string | null
+  laboratorio:              string | null
+  outros:                   string | null
+  observacoes:              string | null
+  risco:                    string | null
+  nota_sem_rotulo:          string | null
+  origem_sistema:           string
+}
+
 export interface ProfissionalListItem {
   id:              number
   nome:            string
