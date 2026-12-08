@@ -20,11 +20,18 @@ import type { DreBloco, DreLinha, DreLinhaResultado, DreResponse } from '@/types
 // agregadas em SQL (GROUP BY), não linha a linha — o resultado
 // trafegado é O(categorias), não O(lançamentos).
 //
-// Receita Bruta: quando o atendimento usou um override de repasse por
-// categoria/convênio (tab_recebimento_consulta.categoria_repasse_id,
-// migração 80 — ex.: TCP com repasse diferente pra UNIMED EXTERNO),
-// a linha some separada da regra geral do tipo ("<tipo> - <categoria>"),
-// porque o custo (repasse médico) daquele grupo é outro — ver padroes.md §61.
+// Receita Bruta: por padrão, todo atendimento entra na linha geral do seu
+// tipo ("<tipo>"), sem desmembrar por convênio. Só sai separado quando a
+// clínica cadastra explicitamente um agrupamento pra aquela categoria DENTRO
+// de um tipo de atendimento específico (tab_dre_agrupamento_categoria,
+// migração 87, botão "Agrupar convênios" na tela do DRE) — nesse caso a linha
+// some como "<tipo> - <rótulo do grupo>" (ver construirLinhasReceita), e
+// categorias com o mesmo rótulo somam juntas (ex.: no TCP, "UNIMED RIO VERDE"
+// + "UNIMED EXTERNO" cadastradas com o rótulo "UNIMED" aparecem somadas numa
+// única linha). O agrupamento é por (tipo, categoria) — a mesma categoria
+// pode ter rótulo num tipo de atendimento e nenhum rótulo (fica na geral) em
+// outro. categoria_repasse_id (migração 80) não é usado aqui, é só auditoria
+// do repasse médico.
 
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_DIAS = 5 * 366 // até ~5 anos de período
@@ -123,14 +130,16 @@ export async function GET(req: NextRequest) {
       { rows: [empresa] },
     ] = await Promise.all([
       db.query(
-        `SELECT at.descricao AS tipo, cat.descricao AS categoria, SUM(rc.total_recebimento) AS valor
+        `SELECT at.descricao AS tipo, g.grupo_descricao AS categoria,
+                SUM(rc.total_recebimento) AS valor
            FROM tab_recebimento_consulta rc
            JOIN tab_agendamento a       ON a.id  = rc.agendamento_id
            JOIN tab_agendamento_tipo at ON at.id = a.tipo_id
-           LEFT JOIN tab_categoria cat  ON cat.id = rc.categoria_repasse_id
+           LEFT JOIN tab_dre_agrupamento_categoria g
+                  ON g.categoria_id = a.categoria_id AND g.tipo_id = a.tipo_id AND g.empresa_id = rc.empresa_id
           WHERE rc.empresa_id = $1
             AND rc.data_recebimento >= $2::date AND rc.data_recebimento <= $3::date
-          GROUP BY at.descricao, cat.descricao`,
+          GROUP BY at.descricao, g.grupo_descricao`,
         [empresaId, inicio, fim],
       ),
       db.query(

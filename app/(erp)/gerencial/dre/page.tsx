@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { FileSpreadsheet, Loader2 } from 'lucide-react'
+import { FileSpreadsheet, Loader2, Settings2 } from 'lucide-react'
 import type { DreResponse } from '@/types/cadastros.types'
+import DreAgrupamentoCategoriaModal from '@/components/gerencial/DreAgrupamentoCategoriaModal'
 
 function fmtNum(v: number) {
   const s = Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -77,6 +78,7 @@ export default function DrePage() {
   const [dados, setDados]     = useState<DreResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [exportando, setExportando] = useState(false)
+  const [agrupamentoAberto, setAgrupamentoAberto] = useState(false)
 
   const carregar = useCallback(async (ini: string, f: string) => {
     if (!ini || !f || ini > f) return
@@ -173,8 +175,22 @@ export default function DrePage() {
             {exportando ? <Loader2 size={15} className="spin" /> : <FileSpreadsheet size={15} />}
             Exportar Excel
           </button>
+          <button
+            className="btn-ghost"
+            title="Agrupar convênios no DRE (teste)"
+            onClick={() => setAgrupamentoAberto(true)}
+            style={{ padding: '6px 8px' }}
+          >
+            <Settings2 size={15} />
+          </button>
         </div>
       </div>
+
+      <DreAgrupamentoCategoriaModal
+        open={agrupamentoAberto}
+        onClose={() => setAgrupamentoAberto(false)}
+        onSalvo={() => carregar(inicio, fim)}
+      />
 
       <div className="page-body">
         {loading && !dados && (
