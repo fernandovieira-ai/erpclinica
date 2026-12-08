@@ -274,20 +274,21 @@ Todo migration começa com `SET client_encoding = 'LATIN1';`
 
 Se a migration cria uma tabela nova (`CREATE TABLE`) e não concede acesso a essa role, a API quebra em produção com **500 sem corpo de erro** (Next.js esconde a exceção em produção) mesmo a tabela existindo, com colunas certas, e a mesma query funcionando perfeitamente via `user_dba`. Só aparece checando `information_schema.role_table_grants` — outras tabelas antigas têm grant, a nova não.
 
-**Toda migration que faz `CREATE TABLE` deve terminar com um GRANT dinâmico** (a role de app tem o mesmo nome do database):
+**Toda migration que faz `CREATE TABLE` deve terminar com um GRANT dinâmico** (a role de app tem o mesmo nome do database). Se a tabela tem coluna `SERIAL`, o GRANT na sequence é obrigatório também (sem ele o INSERT quebra em produção na hora do `nextval`, mesmo com GRANT certo na tabela):
 
 ```sql
 DO $$
 DECLARE
   app_role text := current_database();
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON nome_da_tabela_nova TO %I', app_role);
-  END IF;
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON nome_da_tabela_nova TO %I', app_role);
+  EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE nome_da_tabela_nova_id_seq TO %I', app_role);
 END $$;
 ```
 
 `ALTER TABLE ... ADD COLUMN` em tabela já existente **não precisa disso** — os grants de tabela já cobrem colunas novas automaticamente.
+
+**Reincidência real (2026-12-08):** a migration `87_dre_agrupamento_categoria.sql` foi criada e commitada **sem** esse GRANT, mesmo com essa seção já documentada — só foi notado horas depois, com erro em produção (`permission denied for table tab_dre_agrupamento_categoria`) nos logs do Railway. Corrigido com GRANT aplicado direto no banco `hiitcor` + GRANT adicionado na migration. **Antes de considerar qualquer migration com `CREATE TABLE` pronta, releia o arquivo e confirme visualmente que o bloco `DO $$ ... GRANT ...` está no final** — não basta "saber" da regra, ela já foi esquecida na prática mesmo estando documentada.
 
 ## 9. Prontuário clínico + integração Voa (referência rápida)
 
