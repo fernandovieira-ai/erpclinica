@@ -31,3 +31,12 @@ COMMENT ON TABLE tab_dre_agrupamento_categoria IS
   'Agrupamento opcional de categorias/convênio por tipo de atendimento, usado só pra exibição da Receita Bruta no DRE Gerencial (não afeta repasse nem nenhum outro cálculo)';
 COMMENT ON COLUMN tab_dre_agrupamento_categoria.grupo_descricao IS
   'Nome do grupo exibido no DRE (ex.: UNIMED) - varias categorias do mesmo tipo podem compartilhar o mesmo grupo_descricao';
+
+-- GRANT obrigatorio em tabela nova (ver padroes.md secao 8 - role de app != owner da migration)
+DO $$
+DECLARE
+  app_role text := current_database();
+BEGIN
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON tab_dre_agrupamento_categoria TO %I', app_role);
+  EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE tab_dre_agrupamento_categoria_id_seq TO %I', app_role);
+END $$;
