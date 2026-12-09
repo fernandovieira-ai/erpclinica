@@ -8,9 +8,10 @@ import {
 import { ptBR } from 'date-fns/locale'
 import {
   Clock, Users, RefreshCw, Stethoscope,
-  CalendarDays, UserCheck, AlertTriangle, CheckCircle2, Timer, ClipboardList,
+  CalendarDays, UserCheck, AlertTriangle, CheckCircle2, Timer, ClipboardList, IdCard,
 } from 'lucide-react'
 import PacienteCheckInFormModal from '@/components/clinica/PacienteCheckInFormModal'
+import FichaPacienteModal from '@/components/clinica/FichaPacienteModal'
 import type { AgendamentoListItem, ProfissionalListItem } from '@/types/clinica.types'
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -78,6 +79,16 @@ export default function SalaEsperaPage() {
   const [pacienteDados,       setPacienteDados]       = useState<any>(null)
   const [agendamentoAtual,    setAgendamentoAtual]    = useState<AgendamentoListItem | null>(null)
   const [agendamentosAtuais,  setAgendamentosAtuais]  = useState<AgendamentoListItem[]>([])
+
+  // Botão "Ficha Cadastral": abre o mesmo modal de ficha/cadastro usado no agendamento
+  // (FichaPacienteModal, aba "Consultar paciente"), pra copiar dados ou ajustar o cadastro
+  // sem sair da Sala de Espera.
+  const [fichaAberta,   setFichaAberta]   = useState(false)
+  const [fichaPaciente, setFichaPaciente] = useState<{
+    id: number; nome: string; cpf_cnpj: string | null; celular: string | null
+    telefone: string | null; cidade: string | null; uf: string | null
+    email: string | null; data_nascimento: string | null
+  } | null>(null)
 
   // Relógio ao vivo para o tempo de espera
   useEffect(() => {
@@ -162,6 +173,17 @@ export default function SalaEsperaPage() {
     setPacienteDados(null)
     setAgendamentoAtual(null)
     setAgendamentosAtuais([])
+  }
+
+  function abrirFicha(ag: AgendamentoListItem) {
+    setFichaPaciente({
+      id: ag.paciente_id, nome: ag.paciente_nome,
+      // paciente_cpf não vem na listagem (AgendamentoListItem) — a aba Ficha busca o
+      // cadastro completo por id de qualquer forma, então fica null até lá.
+      cpf_cnpj: null, celular: ag.paciente_celular,
+      telefone: null, cidade: null, uf: null, email: null, data_nascimento: null,
+    })
+    setFichaAberta(true)
   }
 
   // Carrega profissionais uma vez
@@ -366,24 +388,45 @@ export default function SalaEsperaPage() {
           </span>
         </div>
 
-        {/* Botão Atendimento */}
-        <button
-          type="button"
-          onClick={() => abrirAtendimento(ag)}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 6,
-            fontSize: 12, fontWeight: 700, color: '#fff',
-            background: 'var(--cor-primaria)',
-            padding: '9px 14px', borderRadius: 8,
-            border: 'none', cursor: 'pointer', flexShrink: 0,
-            whiteSpace: 'nowrap',
-            transition: 'opacity 0.15s',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.opacity = '0.85' }}
-          onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
-        >
-          <ClipboardList size={14} /> Atendimento
-        </button>
+        {/* Ações */}
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={() => abrirFicha(ag)}
+            title="Ver/editar ficha cadastral do paciente"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              fontSize: 12, fontWeight: 600, color: 'var(--texto-secundario)',
+              background: 'none', border: '1px solid var(--borda-media)',
+              padding: '9px 12px', borderRadius: 8,
+              cursor: 'pointer', whiteSpace: 'nowrap',
+              transition: 'background 0.15s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-hover)' }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'none' }}
+          >
+            <IdCard size={14} /> Ficha Cadastral
+          </button>
+
+          {/* Botão Atendimento */}
+          <button
+            type="button"
+            onClick={() => abrirAtendimento(ag)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              fontSize: 12, fontWeight: 700, color: '#fff',
+              background: 'var(--cor-primaria)',
+              padding: '9px 14px', borderRadius: 8,
+              border: 'none', cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              transition: 'opacity 0.15s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.opacity = '0.85' }}
+            onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
+          >
+            <ClipboardList size={14} /> Atendimento
+          </button>
+        </div>
       </div>
     )
   }
@@ -657,6 +700,13 @@ export default function SalaEsperaPage() {
         onSaved={carregar}
         ocultarRecebimento
         ocultarCadastro
+      />
+
+      <FichaPacienteModal
+        open={fichaAberta}
+        onClose={() => setFichaAberta(false)}
+        onAbrirAgendamento={() => setFichaAberta(false)}
+        pacienteInicial={fichaPaciente}
       />
     </>
   )
