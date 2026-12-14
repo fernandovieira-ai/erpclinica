@@ -1407,48 +1407,126 @@ export default function AgendamentoPage() {
                     </div>
 
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{
-                        fontWeight: 600, fontSize: 13, color: 'var(--texto-principal)',
-                        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                      }}>
-                        {ag.paciente_nome}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--texto-terciario)', marginTop: 1, display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                        <span style={{
+                          fontWeight: 600, fontSize: 13, color: 'var(--texto-principal)',
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        }}>
+                          {ag.paciente_nome}
+                        </span>
                         {ag.tipo_descricao && (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                            <span style={{ width: 7, height: 7, borderRadius: 2, background: tipoColor, flexShrink: 0, display: 'inline-block' }} />
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center',
+                            fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.03em',
+                            color: tipoColor, background: tipoColor + '18',
+                            border: `0.5px solid ${tipoColor}45`,
+                            padding: '2px 8px', borderRadius: 20,
+                            flexShrink: 0, lineHeight: 1.3,
+                          }}>
                             {ag.tipo_descricao}
                           </span>
                         )}
                         {!profFiltro && (
-                          <>
-                            {ag.tipo_descricao && <span>·</span>}
-                            <span>{ag.profissional_nome}</span>
-                          </>
+                          <span style={{ fontSize: 11, color: 'var(--texto-terciario)', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                            {ag.profissional_nome}
+                          </span>
                         )}
                       </div>
+                      {(ag.observacao || ag.created_by) && (
+                        <div style={{
+                          fontSize: 11, color: 'var(--texto-terciario)', marginTop: 2,
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                        }}
+                          title={ag.observacao ?? undefined}
+                        >
+                          {ag.observacao && <span style={{ fontStyle: 'italic' }}>{ag.observacao}</span>}
+                          {ag.observacao && ag.created_by && ' '}
+                          {ag.created_by && (
+                            <span style={{ opacity: 0.6 }}>— por {criadorPrimeiroNome(ag)}</span>
+                          )}
+                        </div>
+                      )}
+                      {ag.encaixe_motivo && (
+                        <div
+                          title={ag.encaixe_motivo}
+                          style={{
+                            fontSize: 11, color: '#F59E0B', fontStyle: 'italic', marginTop: 2,
+                            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {ag.encaixe_motivo}
+                        </div>
+                      )}
                     </div>
 
-                    {ag.encaixe_motivo && (
-                      <div
-                        title={ag.encaixe_motivo}
-                        style={{
-                          fontSize: 11, color: 'var(--texto-terciario)', fontStyle: 'italic',
-                          maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {ag.encaixe_motivo}
+                    {/* Telefone */}
+                    {ag.paciente_celular && (
+                      <div style={{
+                        fontSize: 11, color: 'var(--texto-terciario)',
+                        flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3,
+                      }}>
+                        {ag.paciente_celular}
                       </div>
                     )}
 
+                    {/* Categoria */}
+                    {ag.categoria_descricao && (
+                      <div style={{
+                        fontSize: 11, fontWeight: 500,
+                        color: 'var(--texto-secundario)',
+                        background: 'var(--bg-hover)',
+                        padding: '2px 9px', borderRadius: 20,
+                        flexShrink: 0,
+                      }}>
+                        {ag.categoria_descricao}
+                      </div>
+                    )}
+
+                    {/* Chegada do paciente */}
+                    {isToday(parseISO(ag.data_hora_inicio)) && (ag.status === 'AGENDADO' || ag.status === 'CONFIRMADO' || ag.status === 'AGUARDANDO') && (
+                      <button
+                        onClick={e => {
+                          if (ag.status === 'AGUARDANDO') {
+                            marcarChegada(ag, e)
+                          } else {
+                            abrirModalPaciente(ag, e, true)
+                          }
+                        }}
+                        title={ag.status === 'AGUARDANDO' && ag.horario_chegada
+                          ? `Chegou às ${format(parseISO(ag.horario_chegada), 'HH:mm')} — clique para desfazer`
+                          : 'Marcar chegada do paciente'}
+                        style={{
+                          flexShrink: 0,
+                          display: 'flex', alignItems: 'center', gap: 4,
+                          padding: '3px 9px', borderRadius: 20,
+                          border: ag.status === 'AGUARDANDO'
+                            ? '1px solid #EF9F27'
+                            : '1px solid var(--borda-media)',
+                          background: ag.status === 'AGUARDANDO' ? '#EF9F2720' : 'transparent',
+                          color: ag.status === 'AGUARDANDO' ? '#EF9F27' : 'var(--texto-terciario)',
+                          fontSize: 11, fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <UserCheck size={12} />
+                        {ag.status === 'AGUARDANDO'
+                          ? ag.horario_chegada
+                            ? `${format(parseISO(ag.horario_chegada), 'HH:mm')} · ${formatarTempoEspera(ag.horario_chegada)}`
+                            : 'Aguardando'
+                          : 'Chegou?'}
+                      </button>
+                    )}
+
                     {/* Status badge */}
-                    <div style={{
-                      fontSize: 11, fontWeight: 600, color: STATUS_COLOR[ag.status] ?? '#378ADD',
-                      background: (STATUS_COLOR[ag.status] ?? '#378ADD') + '18',
-                      padding: '2px 9px', borderRadius: 20, flexShrink: 0,
-                    }}>
-                      {STATUS_LABEL[ag.status]}
-                    </div>
+                    {ag.status !== 'AGUARDANDO' && (
+                      <div style={{
+                        fontSize: 11, fontWeight: 600, color: STATUS_COLOR[ag.status] ?? '#378ADD',
+                        background: (STATUS_COLOR[ag.status] ?? '#378ADD') + '18',
+                        padding: '2px 9px', borderRadius: 20, flexShrink: 0,
+                      }}>
+                        {STATUS_LABEL[ag.status]}
+                      </div>
+                    )}
                   </div>
                 )
               })}
