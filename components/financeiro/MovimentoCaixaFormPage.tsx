@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { Save, Trash2, ArrowLeft, Search, X, CheckCircle, XCircle, ClipboardList, FileText } from 'lucide-react'
 import { movimentoCaixaSchema, type MovimentoCaixaInput } from '@/lib/validators/movimento-caixa.schema'
 import type { MovimentoCaixa } from '@/types/cadastros.types'
+import { formatBRL } from '@/lib/utils'
 import MoneyInput from '@/components/ui/MoneyInput'
 
 interface Props { movimento?: MovimentoCaixa }
@@ -249,15 +250,48 @@ export default function MovimentoCaixaFormPage({ movimento }: Props) {
 
       {/* ── Formulário ── */}
       <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+
+        {/* ── Header com nome da tela e dados do movimento ──────── */}
+        {movimento && (
+          <div style={{
+            padding: '14px 18px',
+            background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+            flexShrink: 0,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+                background: 'rgba(255,255,255,0.22)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <FileText size={18} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.75)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Movimento de Caixa
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                  {movimento.pessoa_nome ?? movimento.tipo_operacao_desc ?? `Movimento de Caixa #${movimento.id}`}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                  #{movimento.id} · {movimento.tipo === 'E' ? 'Entrada' : 'Saída'} · {formatBRL(movimento.valor)} · {isConciliado ? 'Conciliado' : 'Não Conciliado'}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderBottom: '1px solid var(--borda-suave)', flexShrink: 0 }}>
           <button type="button" onClick={() => router.push('/financeiro/movimento-caixa')}
             style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', background: 'none', border: '1px solid var(--borda-media)', borderRadius: 3, fontSize: 12, cursor: 'pointer', color: 'var(--texto-secundario)' }}>
             <ArrowLeft size={13} /> Voltar
           </button>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
-            {movimento ? `Movimento de Caixa #${movimento.id}` : 'Novo Movimento de Caixa'}
-          </span>
+          {!movimento && (
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
+              Novo Movimento de Caixa
+            </span>
+          )}
           {movimento && (
             <span style={{ fontSize: 11, fontWeight: 600, color: isConciliado ? 'var(--cor-sucesso)' : 'var(--cor-aviso)', border: `1px solid ${isConciliado ? 'var(--cor-sucesso)' : 'var(--cor-aviso)'}`, borderRadius: 3, padding: '2px 7px' }}>
               {isConciliado ? 'Conciliado' : 'Não Conciliado'}

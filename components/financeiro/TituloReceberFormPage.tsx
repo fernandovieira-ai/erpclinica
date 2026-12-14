@@ -8,9 +8,12 @@ import { toast } from 'sonner'
 import { Save, Trash2, ArrowLeft, Search, X, CopyCheck, Banknote, RotateCcw, User, FileText } from 'lucide-react'
 import { tituloReceberSchema, type TituloReceberInput } from '@/lib/validators/titulo-receber.schema'
 import type { TituloReceber } from '@/types/cadastros.types'
+import { formatBRL } from '@/lib/utils'
 import MoneyInput from '@/components/ui/MoneyInput'
 
 interface Props { titulo?: TituloReceber }
+
+const STATUS_LABEL: Record<string, string> = { A: 'Aberto', L: 'Liquidado', C: 'Cancelado' }
 
 // ── Primitivos ────────────────────────────────────────────────────────────────
 
@@ -359,15 +362,48 @@ export default function TituloReceberFormPage({ titulo }: Props) {
 
       {/* ── Formulário ── */}
       <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+
+        {/* ── Header com nome da tela e dados do título ─────────── */}
+        {titulo && (
+          <div style={{
+            padding: '14px 18px',
+            background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+            flexShrink: 0,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+                background: 'rgba(255,255,255,0.22)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <FileText size={18} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.75)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Título a Receber
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                  {titulo.pessoa_nome ?? titulo.tipo_receita_desc ?? `Título a Receber #${titulo.id}`}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                  #{titulo.id}{titulo.pessoa_nome && titulo.tipo_receita_desc ? ` · ${titulo.tipo_receita_desc}` : ''} · {formatBRL(titulo.valor_original)} · {STATUS_LABEL[titulo.status] ?? titulo.status}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderBottom: '1px solid var(--borda-suave)', flexShrink: 0 }}>
           <button type="button" onClick={() => router.push('/financeiro/contas-receber')}
             style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', background: 'none', border: '1px solid var(--borda-media)', borderRadius: 3, fontSize: 12, cursor: 'pointer', color: 'var(--texto-secundario)' }}>
             <ArrowLeft size={13} /> Voltar
           </button>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
-            {titulo ? `Título a Receber #${titulo.id}` : 'Novo Título a Receber'}
-          </span>
+          {!titulo && (
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
+              Novo Título a Receber
+            </span>
+          )}
           <div style={{ flex: 1 }} />
           {titulo?.status === 'A' && (
             <button type="button" onClick={liquidar} disabled={saving}

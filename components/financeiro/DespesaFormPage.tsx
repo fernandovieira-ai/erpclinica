@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { Save, Trash2, ArrowLeft, Search, X, ClipboardList, Receipt, PieChart, Copy } from 'lucide-react'
 import { despesaSchema, type DespesaInput } from '@/lib/validators/despesa.schema'
 import type { Despesa } from '@/types/cadastros.types'
+import { formatBRL } from '@/lib/utils'
 import MoneyInput from '@/components/ui/MoneyInput'
 import ReplicarDespesaModal from '@/components/financeiro/ReplicarDespesaModal'
 
@@ -17,6 +18,8 @@ interface Props { despesa?: Despesa }
 // Despesa) — "Tipo de Despesa:*" é o mais longo, define o tamanho da coluna (ajustada
 // pra ficar justa no texto, sem sobrar vão grande antes do input nos labels curtos).
 const LABEL_W = 100
+
+const STATUS_LABEL: Record<string, string> = { A: 'Aprovada', P: 'Pendente', C: 'Cancelado' }
 
 // ── Primitivos ────────────────────────────────────────────────────────────────
 
@@ -546,15 +549,47 @@ export default function DespesaFormPage({ despesa }: Props) {
         <input type="hidden" {...register('data_competencia')} />
         <input type="hidden" {...register('data_pagamento')} />
 
+        {/* ── Header com nome da tela e dados da despesa ────────── */}
+        {despesa && (
+          <div style={{
+            padding: '14px 18px',
+            background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+            flexShrink: 0,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+                background: 'rgba(255,255,255,0.22)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <Receipt size={18} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.75)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Despesa
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                  {despesa.pessoa_nome ?? despesa.tipo_despesa_desc ?? `Despesa #${despesa.id}`}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                  #{despesa.id}{despesa.pessoa_nome && despesa.tipo_despesa_desc ? ` · ${despesa.tipo_despesa_desc}` : ''} · {formatBRL(despesa.valor)} · {STATUS_LABEL[despesa.status] ?? despesa.status}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderBottom: '1px solid var(--borda-suave)', flexShrink: 0 }}>
           <button type="button" onClick={() => router.push('/financeiro/despesas')}
             style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', background: 'none', border: '1px solid var(--borda-media)', borderRadius: 3, fontSize: 12, cursor: 'pointer', color: 'var(--texto-secundario)' }}>
             <ArrowLeft size={13} /> Voltar
           </button>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
-            {despesa ? `Despesa #${despesa.id}` : 'Nova Despesa'}
-          </span>
+          {!despesa && (
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
+              Nova Despesa
+            </span>
+          )}
           {despesa?.despesa_origem_id && (
             <button type="button" onClick={() => router.push(`/financeiro/despesas/${despesa.despesa_origem_id}`)}
               title="Abrir despesa de origem"

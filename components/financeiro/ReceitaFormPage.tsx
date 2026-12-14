@@ -8,9 +8,12 @@ import { toast } from 'sonner'
 import { Save, Trash2, ArrowLeft, Search, X, ClipboardList, Receipt, PieChart } from 'lucide-react'
 import { receitaSchema, type ReceitaInput } from '@/lib/validators/receita.schema'
 import type { Receita } from '@/types/cadastros.types'
+import { formatBRL } from '@/lib/utils'
 import MoneyInput from '@/components/ui/MoneyInput'
 
 interface Props { receita?: Receita }
+
+const STATUS_LABEL: Record<string, string> = { A: 'Aprovada', P: 'Pendente', C: 'Cancelado' }
 
 // ── Primitivos ────────────────────────────────────────────────────────────────
 
@@ -419,15 +422,48 @@ export default function ReceitaFormPage({ receita }: Props) {
         const first = Object.values(errs)[0]
         if (first && 'message' in first) toast.error(first.message as string)
       })} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+
+        {/* ── Header com nome da tela e dados da receita ────────── */}
+        {receita && (
+          <div style={{
+            padding: '14px 18px',
+            background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+            flexShrink: 0,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+                background: 'rgba(255,255,255,0.22)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}>
+                <Receipt size={18} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.75)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Receita
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                  {receita.pessoa_nome ?? receita.tipo_receita_desc ?? `Receita #${receita.id}`}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                  #{receita.id}{receita.pessoa_nome && receita.tipo_receita_desc ? ` · ${receita.tipo_receita_desc}` : ''} · {formatBRL(receita.valor)} · {STATUS_LABEL[receita.status] ?? receita.status}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Toolbar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', borderBottom: '1px solid var(--borda-suave)', flexShrink: 0 }}>
           <button type="button" onClick={() => router.push('/financeiro/receitas')}
             style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', background: 'none', border: '1px solid var(--borda-media)', borderRadius: 3, fontSize: 12, cursor: 'pointer', color: 'var(--texto-secundario)' }}>
             <ArrowLeft size={13} /> Voltar
           </button>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
-            {receita ? `Receita #${receita.id}` : 'Nova Receita'}
-          </span>
+          {!receita && (
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)', marginLeft: 4 }}>
+              Nova Receita
+            </span>
+          )}
           <div style={{ flex: 1 }} />
           {receita && (
             <button type="button" onClick={excluir} disabled={deleting}
