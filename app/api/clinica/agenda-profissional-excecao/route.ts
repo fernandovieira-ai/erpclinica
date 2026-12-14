@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
 
   const db = getDb(session.database_name)
   const { rows } = await db.query(
-    `SELECT id, data, descricao, nao_atende,
+    `SELECT id, TO_CHAR(data, 'YYYY-MM-DD') AS data, descricao, nao_atende,
             TO_CHAR(hora_inicio, 'HH24:MI') AS hora_inicio,
             TO_CHAR(hora_fim,    'HH24:MI') AS hora_fim,
             intervalo_min
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
        hora_inicio  = EXCLUDED.hora_inicio,
        hora_fim     = EXCLUDED.hora_fim,
        intervalo_min = EXCLUDED.intervalo_min
-     RETURNING id, data, descricao, nao_atende,
+     RETURNING id, TO_CHAR(data, 'YYYY-MM-DD') AS data, descricao, nao_atende,
                TO_CHAR(hora_inicio, 'HH24:MI') AS hora_inicio,
                TO_CHAR(hora_fim,    'HH24:MI') AS hora_fim,
                intervalo_min`,

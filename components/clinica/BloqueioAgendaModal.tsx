@@ -101,22 +101,23 @@ export default function BloqueioAgendaModal({
   }, [modo, agsDia, horaInicio, horaFim])
 
   const diaJaBloqueado   = !!excecao?.nao_atende
-  const horarioEspecial  = !!excecao && !excecao.nao_atende && !!excecao.hora_inicio
+  // Exceção com horário (nao_atende=false + hora_inicio/hora_fim): o profissional NÃO atende só
+  // naquele intervalo da data — não substitui mais o expediente do dia, é tratada como um
+  // bloqueio já existente dentro da grade normal (mesma regra do servidor em disponibilidade.ts).
+  const excecaoHorario   = !!excecao && !excecao.nao_atende && !!excecao.hora_inicio && !!excecao.hora_fim
   const horarioInvalido  = modo === 'horario' && (!horaInicio || !horaFim || horaFim <= horaInicio)
   const podeSalvar       = !!profissionalId && !!data && data >= hoje && !salvando
     && (modo === 'dia' ? !diaJaBloqueado : !horarioInvalido)
 
-  // Grade de horários do dia: exceção com horário especial > grade semanal do dia da semana.
+  // Grade de horários do dia: sempre a grade semanal do dia da semana — o intervalo da exceção
+  // pontual, quando existe, entra como bloqueio dentro dela (statusSlot), não a substitui mais.
   // Dia bloqueado inteiro (diaJaBloqueado) não tem grade — a faixa de horário fica sem sentido.
   const gradeDia = useMemo<{ hora_inicio: string; hora_fim: string; intervalo_min: number } | null>(() => {
     if (!data || diaJaBloqueado) return null
-    if (excecao && excecao.hora_inicio && excecao.hora_fim) {
-      return { hora_inicio: excecao.hora_inicio, hora_fim: excecao.hora_fim, intervalo_min: excecao.intervalo_min || 30 }
-    }
     const diaSemana = parseISO(data).getDay()
     const g = agendaSemana.find(a => Number(a.dia_semana) === diaSemana && a.ativo)
     return g ? { hora_inicio: g.hora_inicio, hora_fim: g.hora_fim, intervalo_min: g.intervalo_min || 30 } : null
-  }, [data, diaJaBloqueado, excecao, agendaSemana])
+  }, [data, diaJaBloqueado, agendaSemana])
 
   // Botões de horário (um por slot do intervalo configurado) pra clicar/arrastar e escolher a faixa
   const slots = useMemo<Slot[]>(() => {
@@ -135,6 +136,7 @@ export default function BloqueioAgendaModal({
   function statusSlot(s: Slot) {
     const passado     = data === hoje && s.inicio <= agoraHHMM
     const jaBloqueado = bloqueios.some(b => s.inicio < b.hora_fim && s.fim > b.hora_inicio)
+      || (excecaoHorario && s.inicio < excecao!.hora_fim! && s.fim > excecao!.hora_inicio!)
     const temAg       = agsDia.some(a => {
       const ini = format(parseISO(a.data_hora_inicio), 'HH:mm')
       const fim = format(parseISO(a.data_hora_fim),    'HH:mm')
@@ -370,10 +372,10 @@ export default function BloqueioAgendaModal({
               Este dia já está bloqueado para o profissional.
             </div>
           )}
-          {modo === 'dia' && horarioEspecial && (
+          {modo === 'dia' && excecaoHorario && (
             <div style={{ display: 'flex', gap: 6, fontSize: 12, color: 'var(--texto-secundario)' }}>
               <AlertTriangle size={14} style={{ flexShrink: 0, color: '#EF9F27', marginTop: 1 }} />
-              Este dia tem horário especial ({excecao!.hora_inicio}–{excecao!.hora_fim}). Bloquear o dia todo substitui essa configuração.
+              Este dia já tem uma exceção em que o profissional não atende de {excecao!.hora_inicio} a {excecao!.hora_fim}. Bloquear o dia todo também cobre esse intervalo.
             </div>
           )}
           {afetados.length > 0 && (
@@ -409,7 +411,7 @@ export default function BloqueioAgendaModal({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {excecao && (
                   <LinhaExistente
-                    titulo={excecao.nao_atende ? 'Dia todo bloqueado' : `Horário especial ${excecao.hora_inicio}–${excecao.hora_fim}`}
+                    titulo={excecao.nao_atende ? 'Dia todo bloqueado' : `Não atende ${excecao.hora_inicio}–${excecao.hora_fim}`}
                     detalhe={excecao.descricao}
                     onRemover={() => remover('excecao', excecao.id)}
                   />

@@ -117,6 +117,10 @@ export default function AgendamentoPage() {
   // faixas de horário bloqueadas por data ('YYYY-MM-DD')
   const [excecoesDesc, setExcecoesDesc]           = useState<Map<string, string | null>>(new Map())
   const [bloqueiosRaw, setBloqueiosRaw]           = useState<Map<string, { hora_inicio: string; hora_fim: string; motivo: string | null }[]>>(new Map())
+  // Exceção com horário (nao_atende=false + hora_inicio/hora_fim): o profissional NÃO atende só
+  // naquele intervalo da data (ex.: reunião) — fora dele vale a grade normal, igual um bloqueio
+  // pontual. Tratado junto de bloqueiosRaw em bloqueioDoSlot() pra reaproveitar a mesma exibição.
+  const [excecoesFaixaRaw, setExcecoesFaixaRaw]   = useState<Map<string, { hora_inicio: string; hora_fim: string; motivo: string | null }[]>>(new Map())
   const [bloqueioModalOpen, setBloqueioModalOpen] = useState(false)
   const [configAgendaAberta, setConfigAgendaAberta] = useState(false)
   const [agendaProf, setAgendaProf] = useState<Record<number, { hora_inicio: string; hora_fim: string; ativo: boolean; id?: number }>>({})
@@ -174,6 +178,7 @@ export default function AgendamentoPage() {
     setAgendaSemanaRaw(new Map())
     setExcecoesRaw(new Map())
     setExcecoesDesc(new Map())
+    setExcecoesFaixaRaw(new Map())
     setPausasRaw(new Map())
     if (!profFiltro) {
       // "Todos os profissionais": não há um único profissional para bloquear dias,
@@ -230,12 +235,20 @@ export default function AgendamentoPage() {
       // Mapa: 'YYYY-MM-DD' → nao_atende
       const excecoes = new Map<string, boolean>()
       const excecoesDescMap = new Map<string, string | null>()
+      // Exceção com horário (nao_atende=false + hora_inicio/hora_fim): profissional NÃO atende só
+      // naquele intervalo da data — fora dele vale a grade normal (não substitui o expediente).
+      const excecoesFaixa = new Map<string, { hora_inicio: string; hora_fim: string; motivo: string | null }[]>()
       for (const exc of (excecoesData.dados ?? [])) {
         const dataStr = typeof exc.data === 'string'
           ? exc.data.slice(0, 10)
           : format(new Date(exc.data), 'yyyy-MM-dd')
         excecoes.set(dataStr, Boolean(exc.nao_atende))
         excecoesDescMap.set(dataStr, exc.descricao ?? null)
+        if (!exc.nao_atende && exc.hora_inicio && exc.hora_fim) {
+          const lista = excecoesFaixa.get(dataStr) ?? []
+          lista.push({ hora_inicio: exc.hora_inicio, hora_fim: exc.hora_fim, motivo: exc.descricao ?? null })
+          excecoesFaixa.set(dataStr, lista)
+        }
       }
 
       // Mapa: dia_semana (0-6) → pausas cadastradas naquele dia
@@ -251,6 +264,7 @@ export default function AgendamentoPage() {
       setAgendaConfigRaw(config)
       setExcecoesRaw(excecoes)
       setExcecoesDesc(excecoesDescMap)
+      setExcecoesFaixaRaw(excecoesFaixa)
       setPausasRaw(pausas)
       setCarregandoConfigProf(false)
     } catch {
@@ -556,12 +570,13 @@ export default function AgendamentoPage() {
   }, [agendamentos, periodo, agendaConfigRaw])
 
   // Pausas do profissional filtrado (almoço etc.) que valem para `dia` — nulas se não há
-  // profissional selecionado (pausa é por profissional) ou se `dia` tem uma exceção cadastrada
-  // (a exceção do dia sobrepõe a grade semanal por completo, mesma regra do servidor em
-  // avaliarDisponibilidade/lib/clinica/disponibilidade.ts).
+  // profissional selecionado (pausa é por profissional) ou se `dia` tem exceção de dia todo
+  // bloqueado (nao_atende=true sobrepõe a grade semanal por completo). Uma exceção com horário
+  // (nao_atende=false) NÃO sobrepõe mais o dia — mesma regra do servidor em
+  // avaliarDisponibilidade/lib/clinica/disponibilidade.ts — então a pausa continua valendo.
   function pausasParaDia(dia: Date): { hora_inicio: string; hora_fim: string; descricao: string | null }[] {
     if (!profFiltro) return []
-    if (excecoesRaw.has(format(dia, 'yyyy-MM-dd'))) return []
+    if (excecoesRaw.get(format(dia, 'yyyy-MM-dd')) === true) return []
     return pausasRaw.get(dia.getDay()) ?? []
   }
 
@@ -581,14 +596,18 @@ export default function AgendamentoPage() {
     return null
   }
 
-  // Faixa bloqueada pontualmente (tab_agenda_profissional_bloqueio) que cobre, mesmo em parte,
-  // o slot [inícioMin, inícioMin+dur) de `dia`. Diferente da pausa, vale por cima de exceção.
+  // Faixa bloqueada pontualmente (tab_agenda_profissional_bloqueio) OU exceção com horário
+  // (tab_agenda_profissional_excecao, nao_atende=false — profissional não atende só naquele
+  // intervalo) que cobre, mesmo em parte, o slot [inícioMin, inícioMin+dur) de `dia`. Diferente
+  // da pausa, vale por cima da grade semanal normal.
   function bloqueioDoSlot(
     dia: Date, inicioMin: number, dur: number,
   ): { hora_inicio: string; hora_fim: string; motivo: string | null } | null {
     if (!profFiltro) return null
     const fimMin = inicioMin + dur
-    for (const b of bloqueiosRaw.get(format(dia, 'yyyy-MM-dd')) ?? []) {
+    const diaStr = format(dia, 'yyyy-MM-dd')
+    const faixas = [...(bloqueiosRaw.get(diaStr) ?? []), ...(excecoesFaixaRaw.get(diaStr) ?? [])]
+    for (const b of faixas) {
       const [bh, bm]   = b.hora_inicio.split(':').map(Number)
       const [bfh, bfm] = b.hora_fim.split(':').map(Number)
       if (inicioMin < bfh * 60 + bfm && fimMin > bh * 60 + bm) return b
@@ -1011,7 +1030,9 @@ export default function AgendamentoPage() {
     const diaStr = format(selectedDay, 'yyyy-MM-dd')
     const temExcecaoEspecifica = excecoesRaw.get(diaStr) === true
     const diaBloqueadoInteiro = profFiltro > 0 && diasIndisponíveis.has(diaStr)
-    const faixasBloqueadasDia = profFiltro > 0 ? (bloqueiosRaw.get(diaStr) ?? []) : []
+    const faixasBloqueadasDia = profFiltro > 0
+      ? [...(bloqueiosRaw.get(diaStr) ?? []), ...(excecoesFaixaRaw.get(diaStr) ?? [])]
+      : []
 
     return (
       <div style={{ flex: 1, overflow: 'auto' }}>

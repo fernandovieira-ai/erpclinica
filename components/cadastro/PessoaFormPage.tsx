@@ -2007,18 +2007,21 @@ const PessoaFormPage = forwardRef<PessoaFormPageHandle, Props>(function PessoaFo
 
             {/* Seção de exceções */}
             {pessoa?.id && watch('ind_profissional') && (
-              <Secao titulo="Exceções (Datas Específicas)" style={{ marginTop: 12 }}>
+              <Secao titulo="Exceções (Datas Específicas que não atende)" style={{ marginTop: 12 }}>
                 {excecoes.length > 0 && (
                   <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {excecoes.map(exc => {
-                      const dataObj = new Date(exc.data + 'T00:00:00')
+                      // exc.data vem como 'YYYY-MM-DD'; slice(0,10) blinda contra um eventual
+                      // datetime ISO completo (ver bug de coluna DATE sem TO_CHAR no servidor).
+                      const dataObj = new Date(exc.data.slice(0, 10) + 'T00:00:00')
                       const dataFormatada = dataObj.toLocaleDateString('pt-BR')
                       return (
                         <div key={exc.id} style={{
                           border: '1px solid var(--borda-media)',
                           borderRadius: 4,
                           padding: '6px 8px',
-                          backgroundColor: exc.nao_atende ? '#fee' : '#efe',
+                          // Os dois casos significam "não atende" (dia todo ou só o intervalo) — mesma cor
+                          backgroundColor: '#fee',
                         }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <div style={{ flex: 1 }}>
@@ -2027,9 +2030,9 @@ const PessoaFormPage = forwardRef<PessoaFormPageHandle, Props>(function PessoaFo
                               </div>
                               <div style={{ fontSize: 11, color: 'var(--texto-secundario)' }}>
                                 {exc.nao_atende ? (
-                                  <>Não atende</>
+                                  <>Não atende (dia todo)</>
                                 ) : (
-                                  <>{exc.hora_inicio} - {exc.hora_fim} (intervalo: {exc.intervalo_min} min)</>
+                                  <>Não atende de {exc.hora_inicio} às {exc.hora_fim}</>
                                 )}
                               </div>
                               {exc.descricao && (

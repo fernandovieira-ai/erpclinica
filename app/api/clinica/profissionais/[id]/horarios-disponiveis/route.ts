@@ -125,8 +125,15 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         .some(p => ini < p.hora_fim && fim > p.hora_inicio)
     }
 
-    function slotBloqueado(data: string, ini: string, fim: string): boolean {
-      return bloqueios.some(b => b.data === data && ini < b.hora_fim && fim > b.hora_inicio)
+    // Bloqueios pontuais (tabela própria) + exceção com horário (nao_atende=false +
+    // hora_inicio/hora_fim): o profissional NÃO atende só naquele intervalo da data — fora dele
+    // vale a grade semanal normal (padroes.md §35, mesma regra de avaliarDisponibilidade()).
+    // `excDoDia` é a exceção do dia corrente, já encontrada 1x no laço principal — evita repetir
+    // o find() em `excecoes` a cada slot testado.
+    function slotBloqueado(excDoDia: typeof excecoes[number] | undefined, data: string, ini: string, fim: string): boolean {
+      if (bloqueios.some(b => b.data === data && ini < b.hora_fim && fim > b.hora_inicio)) return true
+      return !!excDoDia && !excDoDia.nao_atende && !!excDoDia.hora_inicio && !!excDoDia.hora_fim
+        && ini < excDoDia.hora_fim && fim > excDoDia.hora_inicio
     }
 
     const [yy, mm, dd] = dataInicio.split('-').map(Number)
@@ -141,29 +148,16 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       const isHoje    = dataStr === dataHoje
       ultimoDiaVarrido = dataStr
 
-      let hIni: string, hFim: string, intervalo: number
-
+      // Exceção de dia todo (nao_atende=true) fecha a data inteira; com horário, é tratada como
+      // bloqueio pontual dentro da grade normal (ver slotBloqueado) — não substitui o expediente.
       const exc = excecoes.find(e => e.data === dataStr)
-      if (exc) {
-        if (exc.nao_atende) continue
-        if (exc.hora_inicio && exc.hora_fim) {
-          hIni      = exc.hora_inicio
-          hFim      = exc.hora_fim
-          intervalo = exc.intervalo_min ?? 30
-        } else {
-          const dia = agenda.find(a => a.dia_semana === diaSemana && a.ativo)
-          if (!dia) continue
-          hIni      = dia.hora_inicio
-          hFim      = dia.hora_fim
-          intervalo = dia.intervalo_min
-        }
-      } else {
-        const dia = agenda.find(a => a.dia_semana === diaSemana && a.ativo)
-        if (!dia) continue
-        hIni      = dia.hora_inicio
-        hFim      = dia.hora_fim
-        intervalo = dia.intervalo_min
-      }
+      if (exc?.nao_atende) continue
+
+      const dia = agenda.find(a => a.dia_semana === diaSemana && a.ativo)
+      if (!dia) continue
+      const hIni: string = dia.hora_inicio
+      const hFim: string = dia.hora_fim
+      const intervalo: number = dia.intervalo_min
 
       let slotIni = hIni
 
@@ -181,7 +175,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         const slotFim = addMin(slotIni, duracaoMin)
         if (slotFim > hFim) break
 
-        if (!slotEmPausa(diaSemana, slotIni, slotFim) && !slotBloqueado(dataStr, slotIni, slotFim) && !slotConflita(dataStr, slotIni, slotFim)) {
+        if (!slotEmPausa(diaSemana, slotIni, slotFim) && !slotBloqueado(exc, dataStr, slotIni, slotFim) && !slotConflita(dataStr, slotIni, slotFim)) {
           slotsDoDia.push(slotIni)
         }
         slotIni = addMin(slotIni, intervalo)
