@@ -178,6 +178,13 @@ function CentroCustoPickerModal({ onSelect, onClose, excludeId }: {
   )
 }
 
+function iniciais(texto: string) {
+  const partes = texto.trim().split(/\s+/)
+  const a = partes[0]?.[0] ?? ''
+  const b = partes.length > 1 ? partes[partes.length - 1][0] : ''
+  return (a + b).toUpperCase()
+}
+
 // ── Abas ──────────────────────────────────────────────────────────────────────
 const ABAS = ['Principal'] as const
 type Aba = typeof ABAS[number]
@@ -282,6 +289,34 @@ export default function CentroCustoFormPage({ centro }: Props) {
 
       <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
 
+        {/* ── Header com código e nome ─────────────────────────── */}
+        {centro && (
+          <div style={{
+            padding: '14px 18px',
+            background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+            flexShrink: 0,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+                background: 'rgba(255,255,255,0.22)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 15, fontWeight: 700, letterSpacing: '0.02em',
+              }}>
+                {iniciais(centro.descricao)}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                  {centro.descricao}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                  Código: {centro.codigo} · {centro.ativo ? 'Ativo' : 'Inativo'}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ── Barra de ferramentas ─────────────────────────────── */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 6,
@@ -331,12 +366,6 @@ export default function CentroCustoFormPage({ centro }: Props) {
                 opacity: excluding ? 0.7 : 1 }}>
               <X size={13} /> {excluding ? 'Excluindo...' : 'Excluir'}
             </button>
-          )}
-
-          {centro && (
-            <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--texto-terciario)' }}>
-              #{centro.id} — {centro.ativo ? 'Ativo' : 'Inativo'}
-            </span>
           )}
         </div>
 

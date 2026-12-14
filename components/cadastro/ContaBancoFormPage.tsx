@@ -12,6 +12,13 @@ import MoneyInput from '@/components/ui/MoneyInput'
 
 interface Props { conta?: ContaBanco }
 
+function iniciais(texto: string) {
+  const partes = texto.trim().split(/\s+/)
+  const a = partes[0]?.[0] ?? ''
+  const b = partes.length > 1 ? partes[partes.length - 1][0] : ''
+  return (a + b).toUpperCase()
+}
+
 // ── Primitivos de UI ──────────────────────────────────────────────────────────
 
 const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
@@ -333,6 +340,34 @@ export default function ContaBancoFormPage({ conta }: Props) {
 
       <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
 
+        {/* ── Header com código e nome ─────────────────────────── */}
+        {conta && (
+          <div style={{
+            padding: '14px 18px',
+            background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+            flexShrink: 0,
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <div style={{
+                width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+                background: 'rgba(255,255,255,0.22)', color: '#fff',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 15, fontWeight: 700, letterSpacing: '0.02em',
+              }}>
+                {iniciais(conta.mnemonico)}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                  {conta.mnemonico}{conta.banco_nome ? ` — ${conta.banco_nome}` : ''}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                  Ag. {conta.agencia} · Conta {conta.conta} · {conta.ativo ? 'Ativa' : 'Inativa'}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* ── Barra de ferramentas ─────────────────────────────── */}
         <div style={{
           display: 'flex', alignItems: 'center', gap: 6,
@@ -382,12 +417,6 @@ export default function ContaBancoFormPage({ conta }: Props) {
                 opacity: excluding ? 0.7 : 1 }}>
               <X size={13} /> {excluding ? 'Excluindo...' : 'Excluir'}
             </button>
-          )}
-
-          {conta && (
-            <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--texto-terciario)' }}>
-              #{conta.id} — {conta.ativo ? 'Ativa' : 'Inativa'}
-            </span>
           )}
         </div>
 

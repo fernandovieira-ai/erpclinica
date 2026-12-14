@@ -11,6 +11,13 @@ import type { Empresa } from '@/types/cadastros.types'
 
 interface Props { empresa?: Empresa }
 
+function iniciais(texto: string) {
+  const partes = texto.trim().split(/\s+/)
+  const a = partes[0]?.[0] ?? ''
+  const b = partes.length > 1 ? partes[partes.length - 1][0] : ''
+  return (a + b).toUpperCase()
+}
+
 const REGIMES = [{ v: 'SN', l: 'Simples Nacional' }, { v: 'LP', l: 'Lucro Presumido' }, { v: 'LR', l: 'Lucro Real' }]
 const CRTS    = [{ v: '1', l: '1 - Simples Nacional' }, { v: '2', l: '2 - Simples Excesso' }, { v: '3', l: '3 - Regime Normal' }, { v: '4', l: '4 - MEI' }]
 
@@ -384,6 +391,34 @@ export default function EmpresaFormPage({ empresa }: Props) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
 
+      {/* ── Header com código e nome ──────────────────────────── */}
+      {empresa && (
+        <div style={{
+          padding: '14px 18px',
+          background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+          flexShrink: 0,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <div style={{
+              width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+              background: 'rgba(255,255,255,0.22)', color: '#fff',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 15, fontWeight: 700, letterSpacing: '0.02em',
+            }}>
+              {iniciais(empresa.razao_social)}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                {empresa.razao_social}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                Código #{empresa.id} · {empresa.ativo ? 'Ativa' : 'Inativa'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Barra de ferramentas ─────────────────────────────── */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 6,
@@ -433,12 +468,6 @@ export default function EmpresaFormPage({ empresa }: Props) {
               opacity: excluding ? 0.7 : 1 }}>
             <X size={13} /> {excluding ? 'Excluindo...' : 'Excluir'}
           </button>
-        )}
-
-        {empresa && (
-          <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--texto-terciario)' }}>
-            #{empresa.id} — {empresa.ativo ? 'Ativa' : 'Inativa'}
-          </span>
         )}
       </div>
 

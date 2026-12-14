@@ -12,6 +12,13 @@ import TaxaCartaoInline, { type TaxaCartaoInlineHandle } from '@/components/fina
 
 interface Props { condicao?: CondicaoPagamento }
 
+function iniciais(texto: string) {
+  const partes = texto.trim().split(/\s+/)
+  const a = partes[0]?.[0] ?? ''
+  const b = partes.length > 1 ? partes[partes.length - 1][0] : ''
+  return (a + b).toUpperCase()
+}
+
 // ── Primitivos ────────────────────────────────────────────────────────────────
 
 const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
@@ -184,6 +191,34 @@ export default function CondicaoPagamentoFormPage({ condicao }: Props) {
   return (
     <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
 
+      {/* ── Header com código e nome ──────────────────────────── */}
+      {condicao && (
+        <div style={{
+          padding: '14px 18px',
+          background: 'linear-gradient(135deg, var(--cor-primaria) 0%, var(--cor-primaria-hover) 100%)',
+          flexShrink: 0,
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <div style={{
+              width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
+              background: 'rgba(255,255,255,0.22)', color: '#fff',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: 15, fontWeight: 700, letterSpacing: '0.02em',
+            }}>
+              {iniciais(condicao.descricao)}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                {condicao.descricao}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>
+                Código #{condicao.id} · {condicao.ativo ? 'Ativo' : 'Inativo'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Toolbar ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', backgroundColor: 'var(--bg-card)', borderBottom: '1px solid var(--borda-media)', position: 'sticky', top: 0, zIndex: 20 }}>
         <button type="button" onClick={() => router.push('/cadastro/condicoes-pagamento')}
@@ -211,7 +246,6 @@ export default function CondicaoPagamentoFormPage({ condicao }: Props) {
             <X size={13} /> {excluding ? 'Excluindo...' : 'Excluir'}
           </button>
         )}
-        {condicao && <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--texto-terciario)' }}>#{condicao.id} — {condicao.ativo ? 'Ativo' : 'Inativo'}</span>}
       </div>
 
       {/* ── Aba ── */}
