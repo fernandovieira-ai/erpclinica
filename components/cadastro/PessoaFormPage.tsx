@@ -592,6 +592,9 @@ const PessoaFormPage = forwardRef<PessoaFormPageHandle, Props>(function PessoaFo
   const [salvandoDia,       setSalvandoDia]       = useState<number | null>(null)
   const [salvarPausaAbrirEm, setSalvarPausaAbrirEm] = useState<number | null>(null)
   const [mostrarNovaExcecao, setMostrarNovaExcecao] = useState(false)
+  // Lista de exceções some a partir do histórico (data < hoje) por padrão, pra não acumular
+  // datas passadas na tela — "Mostrar histórico" exibe tudo (ordem já vem DESC do servidor).
+  const [mostrarHistoricoExcecoes, setMostrarHistoricoExcecoes] = useState(false)
 
   const carregarAgenda = useCallback(async () => {
     if (!pessoa?.id) return
@@ -2008,56 +2011,82 @@ const PessoaFormPage = forwardRef<PessoaFormPageHandle, Props>(function PessoaFo
             {/* Seção de exceções */}
             {pessoa?.id && watch('ind_profissional') && (
               <Secao titulo="Exceções (Datas Específicas que não atende)" style={{ marginTop: 12 }}>
-                {excecoes.length > 0 && (
-                  <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {excecoes.map(exc => {
-                      // exc.data vem como 'YYYY-MM-DD'; slice(0,10) blinda contra um eventual
-                      // datetime ISO completo (ver bug de coluna DATE sem TO_CHAR no servidor).
-                      const dataObj = new Date(exc.data.slice(0, 10) + 'T00:00:00')
-                      const dataFormatada = dataObj.toLocaleDateString('pt-BR')
-                      return (
-                        <div key={exc.id} style={{
-                          border: '1px solid var(--borda-media)',
-                          borderRadius: 4,
-                          padding: '6px 8px',
-                          // Os dois casos significam "não atende" (dia todo ou só o intervalo) — mesma cor
-                          backgroundColor: '#fee',
+                {(() => {
+                  const hoje = new Date()
+                  const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`
+                  const excecoesVisiveis = mostrarHistoricoExcecoes
+                    ? excecoes
+                    : excecoes.filter(e => e.data.slice(0, 10) >= hojeStr)
+                  const temHistorico = excecoes.some(e => e.data.slice(0, 10) < hojeStr)
+                  return (
+                    <>
+                      {temHistorico && (
+                        <label style={{
+                          display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer',
+                          fontSize: 11, color: 'var(--texto-secundario)', marginBottom: 8, width: 'fit-content',
                         }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <div style={{ flex: 1 }}>
-                              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--texto-principal)' }}>
-                                {dataFormatada}
-                              </div>
-                              <div style={{ fontSize: 11, color: 'var(--texto-secundario)' }}>
-                                {exc.nao_atende ? (
-                                  <>Não atende (dia todo)</>
-                                ) : (
-                                  <>Não atende de {exc.hora_inicio} às {exc.hora_fim}</>
-                                )}
-                              </div>
-                              {exc.descricao && (
-                                <div style={{ fontSize: 10, color: 'var(--texto-terciario)', marginTop: 2 }}>
-                                  {exc.descricao}
+                          <input
+                            type="checkbox"
+                            checked={mostrarHistoricoExcecoes}
+                            onChange={e => setMostrarHistoricoExcecoes(e.target.checked)}
+                            style={{ cursor: 'pointer' }}
+                          />
+                          Mostrar histórico (datas já passadas)
+                        </label>
+                      )}
+                      {excecoesVisiveis.length > 0 && (
+                        <div style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          {excecoesVisiveis.map(exc => {
+                            // exc.data vem como 'YYYY-MM-DD'; slice(0,10) blinda contra um eventual
+                            // datetime ISO completo (ver bug de coluna DATE sem TO_CHAR no servidor).
+                            const dataObj = new Date(exc.data.slice(0, 10) + 'T00:00:00')
+                            const dataFormatada = dataObj.toLocaleDateString('pt-BR')
+                            return (
+                              <div key={exc.id} style={{
+                                border: '1px solid var(--borda-media)',
+                                borderRadius: 4,
+                                padding: '6px 8px',
+                                // Os dois casos significam "não atende" (dia todo ou só o intervalo) — mesma cor
+                                backgroundColor: '#fee',
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                  <div style={{ flex: 1 }}>
+                                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--texto-principal)' }}>
+                                      {dataFormatada}
+                                    </div>
+                                    <div style={{ fontSize: 11, color: 'var(--texto-secundario)' }}>
+                                      {exc.nao_atende ? (
+                                        <>Não atende (dia todo)</>
+                                      ) : (
+                                        <>Não atende de {exc.hora_inicio} às {exc.hora_fim}</>
+                                      )}
+                                    </div>
+                                    {exc.descricao && (
+                                      <div style={{ fontSize: 10, color: 'var(--texto-terciario)', marginTop: 2 }}>
+                                        {exc.descricao}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => removerExcecao(exc.id!)}
+                                    style={{
+                                      padding: '2px 6px', background: 'none',
+                                      border: '1px solid var(--borda-media)', borderRadius: 3,
+                                      cursor: 'pointer', color: 'var(--cor-erro)', lineHeight: 1,
+                                    }}
+                                  >
+                                    <Trash size={11} />
+                                  </button>
                                 </div>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removerExcecao(exc.id!)}
-                              style={{
-                                padding: '2px 6px', background: 'none',
-                                border: '1px solid var(--borda-media)', borderRadius: 3,
-                                cursor: 'pointer', color: 'var(--cor-erro)', lineHeight: 1,
-                              }}
-                            >
-                              <Trash size={11} />
-                            </button>
-                          </div>
+                              </div>
+                            )
+                          })}
                         </div>
-                      )
-                    })}
-                  </div>
-                )}
+                      )}
+                    </>
+                  )
+                })()}
 
                 {/* Form nova exceção */}
                 {mostrarNovaExcecao ? (
