@@ -814,6 +814,7 @@ const HistoricoClinico = forwardRef<HistoricoClinicoHandle, Props>(function Hist
               ultimo={ultimo}
               aberto={legadoAbertoId === item.legado.id}
               onToggle={() => setLegadoAbertoId(legadoAbertoId === item.legado.id ? null : item.legado.id)}
+              souAdmin={souAdmin}
             />
           )
         }
@@ -1565,12 +1566,13 @@ const LEGADO_CAMPOS_LABEL: { chave: keyof ProntuarioLegadoRegistro; label: strin
 // Card somente-leitura pra um registro de tab_prontuario_legado (histórico importado de
 // sistema legado, ex.: DOCTORS) — sem agendamento, sem edição/impressão, só exibição.
 function CardHistoricoLegado({
-  registro, ultimo, aberto, onToggle,
+  registro, ultimo, aberto, onToggle, souAdmin,
 }: {
   registro: ProntuarioLegadoRegistro
   ultimo:   boolean
   aberto:   boolean
   onToggle: () => void
+  souAdmin: boolean
 }) {
   const dt = new Date(`${registro.data_consulta}T00:00:00`)
   const medico = registro.profissional_nome || registro.profissional_nome_origem || 'Médico não identificado'
@@ -1608,7 +1610,7 @@ function CardHistoricoLegado({
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--texto-principal)' }}>
-                  {dt.toLocaleDateString('pt-BR')}
+                  {dt.toLocaleDateString('pt-BR')}{registro.hora_origem ? ` ${registro.hora_origem}` : ''}
                 </span>
                 <span style={{
                   fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 10,
@@ -1616,9 +1618,18 @@ function CardHistoricoLegado({
                 }}>
                   {registro.tipo_consulta || 'consulta'} — importado do legado
                 </span>
+                {registro.origem_tipo_registro === 'agenda' && (
+                  <span style={{
+                    fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 10,
+                    background: 'var(--bg-input)', color: 'var(--texto-secundario)', border: '1px solid var(--borda-suave)',
+                  }}>
+                    só agenda, sem nota clínica
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: 12, color: 'var(--texto-secundario)', marginTop: 2 }}>
                 {medico}{resumo ? ` — ${resumo.split('\n')[0]}` : ''}
+                {registro.convenio_origem ? ` · ${registro.convenio_origem}` : ''}
               </div>
             </div>
             {aberto ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -1626,7 +1637,11 @@ function CardHistoricoLegado({
 
           {aberto && (
             <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {camposPreenchidos.length === 0 ? (
+              {!souAdmin ? (
+                <div style={{ fontSize: 12, color: 'var(--texto-terciario)', fontStyle: 'italic' }}>
+                  Detalhes clínicos visíveis apenas para administradores.
+                </div>
+              ) : camposPreenchidos.length === 0 ? (
                 <div style={{ fontSize: 12, color: 'var(--texto-terciario)' }}>Sem conteúdo clínico registrado.</div>
               ) : camposPreenchidos.map(({ chave, label }) => (
                 <div key={chave}>

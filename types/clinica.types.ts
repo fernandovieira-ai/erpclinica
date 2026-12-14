@@ -307,6 +307,10 @@ export interface ProntuarioLegadoRegistro {
   risco:                    string | null
   nota_sem_rotulo:          string | null
   origem_sistema:           string
+  convenio_origem:          string | null
+  valor_origem:             string | null
+  hora_origem:              string | null
+  origem_tipo_registro:     string
 }
 
 export interface ProfissionalListItem {
