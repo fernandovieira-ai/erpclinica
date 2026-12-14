@@ -1538,6 +1538,29 @@ export default function AgendamentoPage() {
                       </button>
                     )}
 
+                    {/* Exame já pago no dia — pode marcar atendido direto, sem passar pela Sala de Espera */}
+                    {ag.tipo_eh_exame && ag.status_recebimento === 'PAGO'
+                      && ag.status !== 'ATENDIDO' && ag.status !== 'CANCELADO' && ag.status !== 'FALTOU'
+                      && isToday(parseISO(ag.data_hora_inicio)) && (
+                      <button
+                        onClick={e => pedirConfirmacaoAtendido(ag, e)}
+                        title="Marcar exame como atendido"
+                        style={{
+                          flexShrink: 0,
+                          display: 'flex', alignItems: 'center', gap: 4,
+                          padding: '3px 9px', borderRadius: 20,
+                          border: '1px solid #22C55E',
+                          background: '#22C55E20',
+                          color: '#22C55E',
+                          fontSize: 11, fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <CheckCircle2 size={12} />
+                        Marcar atendido
+                      </button>
+                    )}
+
                     {/* Status badge */}
                     {ag.status !== 'AGUARDANDO' && (
                       <div style={{
